@@ -16,9 +16,6 @@ LOGDIR="$HOME/Library/Logs/TraeCNDailyCheckin"
 RUN_LOG="$LOGDIR/daily-${TODAY}.log"
 mkdir -p "$LOGDIR"
 
-# 只从配置文件提取并 export 飞书凭据，不写入 plist。
-. "$REPO/feishu_env.sh"
-
 exec > >(tee -a "$RUN_LOG") 2>&1
 
 date "+[%Y-%m-%d %H:%M:%S] [trae-cn] start"
@@ -67,6 +64,7 @@ if [ "$TRAE_RC" -ne 0 ]; then
 🔁 修复前每次运行都会重发本告警，恢复成功后会再报平安"
 fi
 
+. "$REPO/feishu_env.sh"
 if [ "$TRAE_RC" -eq 0 ]; then
   if [ -f "$NOTIFY_MARKER" ]; then
     echo "[trae-cn] 今日已成功签到并通知过，跳过飞书通知"

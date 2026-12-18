@@ -25,33 +25,6 @@ RUN_LOG="$HOME/Library/Logs/QoderDailyCredits/daily-${TODAY}.log"
 
 mkdir -p "$HOME/Library/Logs/QoderDailyCredits"
 
-# 从 ~/.zshrc 提取飞书自建应用凭据与收信配置（launchd 不会自动 source .zshrc，
-# 这里只做文本解析，不执行任何配置文件）。~/.zshrc 自身的定义优先；找不到时
-# 跟进 . / source 指令引用的文件（如 $HOME/data/repositories/sys/conf/.zshrc）。
-zshrc_export() {
-  local name="$1" ref val=""
-  val=$(grep -E "^[[:space:]]*(export[[:space:]]+)?${name}=" "$HOME/.zshrc" 2>/dev/null | tail -1 \
-    | sed -E "s/^[^=]*=['\"]?([^'\"]*)['\"]?/\1/")
-  if [ -z "$val" ]; then
-    while IFS= read -r ref; do
-      ref=$(printf '%s' "$ref" | sed -E "s/[\"']//g; s/[[:space:]]*#.*$//; s/[[:space:]]+$//")
-      ref="${ref%% *}"
-      ref="${ref//\$HOME/$HOME}"
-      ref="${ref//\~/$HOME}"
-      [ -f "$ref" ] || continue
-      val=$(grep -E "^[[:space:]]*(export[[:space:]]+)?${name}=" "$ref" 2>/dev/null | tail -1 \
-        | sed -E "s/^[^=]*=['\"]?([^'\"]*)['\"]?/\1/")
-      [ -n "$val" ] && break
-    done < <(grep -E "^[[:space:]]*(source|\.)[[:space:]]+" "$HOME/.zshrc" 2>/dev/null \
-      | sed -E "s/^[[:space:]]*(source|\.)[[:space:]]+//")
-  fi
-  printf '%s\n' "$val"
-}
-export FEISHU_SELF_APP_ID="$(zshrc_export FEISHU_SELF_APP_ID)"
-export FEISHU_SELF_APP_SECRET="$(zshrc_export FEISHU_SELF_APP_SECRET)"
-export FEISHU_NOTIFY_RECEIVE_ID="${FEISHU_NOTIFY_RECEIVE_ID:-$(zshrc_export FEISHU_NOTIFY_RECEIVE_ID)}"
-export FEISHU_NOTIFY_RECEIVE_ID_TYPE="${FEISHU_NOTIFY_RECEIVE_ID_TYPE:-user_id}"
-
 exec > >(tee -a "$RUN_LOG") 2>&1
 
 date "+[%Y-%m-%d %H:%M:%S] [qoder] start"
@@ -94,6 +67,7 @@ if [ "$QODER_RC" -ne 0 ]; then
 🔁 修复前每次运行都会重发本告警，恢复成功后会再报平安"
 fi
 
+. "$REPO/feishu_env.sh"
 if [ "$QODER_RC" -eq 0 ]; then
   if [ -f "$NOTIFY_MARKER" ]; then
     echo "[qoder] 今日任务已成功完成并通知过，跳过飞书通知"

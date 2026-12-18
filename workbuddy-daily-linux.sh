@@ -26,9 +26,6 @@ RUN_LOG="$LOGDIR/daily-${TODAY}.log"
 
 mkdir -p "$LOGDIR"
 
-# 飞书凭据：cron 不继承终端环境，从 ~/.zshrc（含其 source 引用）文本提取。
-. "$REPO/feishu_env.sh"
-
 # 后续步骤统一 tee 到 RUN_LOG，便于排错。
 exec > >(tee -a "$RUN_LOG") 2>&1
 
@@ -107,6 +104,7 @@ if [ "$OVERALL_RC" -ne 0 ]; then
 🔁 修复前每次运行都会重发本告警，恢复成功后会再报平安"
 fi
 
+. "$REPO/feishu_env.sh"
 if [ "$OVERALL_RC" -eq 0 ]; then
   if [ -f "$NOTIFY_MARKER" ]; then
     echo "[daily] 今日任务已成功完成并通知过，跳过飞书通知"

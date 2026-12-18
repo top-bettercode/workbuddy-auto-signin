@@ -1,7 +1,7 @@
 # workbuddy-auto-signin Linux crontab 示例（crontab -e 后粘贴，或 crontab < 本文件）
 #
 # 两个包装脚本与本文件同仓库：workbuddy-daily-linux.sh / qoder-daily-linux.sh。
-# 飞书通知凭据由脚本从 ~/.zshrc（含其 source 引用的文件）自动提取，无需在此配置；
+# 飞书通知优先使用已有环境变量，其次读取 ~/.config/zsh/work.zsh 和 ~/.zshrc。
 # Qoder 的 QODER_TOKEN 放在 ~/.config/workbuddy-auto-signin/env。
 # 把 REPO 改成你的仓库绝对路径；日志统一写在 ~/.local/share/workbuddy-auto-signin/。
 #

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Linux 定时任务包装脚本的回归测试（需要 bash，其余平台跳过）
+"""macOS 和 Linux 定时任务包装脚本的回归测试（需要 bash，其余平台跳过）
 
 覆盖：
-  1. 三个脚本 bash -n 语法合法
-  2. feishu_env.sh 的凭据提取：跟进 ~/.zshrc 的 . / source 引用文件、
-     ~/.zshrc 自身定义优先、RECEIVE_ID_TYPE 默认 user_id
+  1. 各脚本 bash -n 语法合法
+  2. 飞书配置读取优先级、字面值解析和收信人类型默认值
   3. 包装脚本的关键接线：source feishu_env.sh、调用 feishu_notify.py、
      「成功标记 + 失败清除」的通知闸门、可执行位
 不发送真实飞书消息、不触碰真实 ~/.zshrc。
@@ -24,6 +23,11 @@ FEISHU_ENV = os.path.join(SCRIPT_DIR, "feishu_env.sh")
 WORKBUDDY_DAILY = os.path.join(SCRIPT_DIR, "workbuddy-daily-linux.sh")
 QODER_DAILY = os.path.join(SCRIPT_DIR, "qoder-daily-linux.sh")
 
+WRAPPERS = (WORKBUDDY_DAILY, QODER_DAILY, *(
+    os.path.join(SCRIPT_DIR, script) for script in
+    ("workbuddy-daily.sh", "qoder-daily.sh", "trae-daily.sh")
+))
+
 BASH_ONLY = unittest.skipUnless(
     shutil.which("bash"), "需要 bash（bash -n 与 source 语义），缺失时跳过"
 )
@@ -36,7 +40,7 @@ def bash(script, *args):
 @BASH_ONLY
 class SyntaxTests(unittest.TestCase):
     def test_scripts_pass_bash_n(self):
-        for path in (FEISHU_ENV, WORKBUDDY_DAILY, QODER_DAILY):
+        for path in (FEISHU_ENV, *WRAPPERS):
             with self.subTest(path=path):
                 self.assertEqual(bash("-n", path).returncode, 0, path)
 
@@ -48,16 +52,39 @@ class SyntaxTests(unittest.TestCase):
 
 @BASH_ONLY
 class FeishuEnvTests(unittest.TestCase):
-    def _extract(self, home):
-        env = dict(os.environ, HOME=home)
+    def _extract(self, home, **variables):
+        env = dict(PATH=os.environ["PATH"], HOME=home, **variables)
         proc = subprocess.run(
-            ["bash", "-c",
+            ["bash", "-uc",
              '. "%s"; printf "%%s\\n%%s\\n%%s\\n%%s" "$FEISHU_SELF_APP_ID" '
              '"$FEISHU_SELF_APP_SECRET" "$FEISHU_NOTIFY_RECEIVE_ID" '
              '"$FEISHU_NOTIFY_RECEIVE_ID_TYPE"' % FEISHU_ENV],
             env=env, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return proc.stdout.splitlines()
+
+    def test_work_config_is_read_as_data(self):
+        with tempfile.TemporaryDirectory() as home:
+            directory = os.path.join(home, ".config", "zsh")
+            os.makedirs(directory)
+            with open(os.path.join(home, ".zshrc"), "w") as f:
+                f.write("export FEISHU_SELF_APP_ID=stale\n")
+            with open(os.path.join(directory, "work.zsh"), "w") as f:
+                f.write('touch "$HOME/must-not-run"\n'
+                        'export FEISHU_SELF_APP_ID="configured" # comment\n'
+                        "FEISHU_SELF_APP_SECRET='a=b # c'\n"
+                        'export FEISHU_NOTIFY_RECEIVE_ID=recipient\n'
+                        'FEISHU_NOTIFY_RECEIVE_ID_TYPE=open_id')
+            self.assertEqual(self._extract(home), ["configured", "a=b # c", "recipient", "open_id"])
+            self.assertEqual(self._extract(home, FEISHU_SELF_APP_ID="explicit",
+                                           FEISHU_SELF_APP_SECRET="override",
+                                           FEISHU_NOTIFY_RECEIVE_ID_TYPE="chat_id"),
+                             ["explicit", "override", "recipient", "chat_id"])
+            self.assertFalse(os.path.exists(os.path.join(home, "must-not-run")))
+
+    def test_missing_config(self):
+        with tempfile.TemporaryDirectory() as home:
+            self.assertEqual(self._extract(home), ["", "", "", "user_id"])
 
     def test_follows_source_reference_in_zshrc(self):
         with tempfile.TemporaryDirectory() as home:
@@ -94,8 +121,8 @@ class WrapperWiringTests(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             return f.read()
 
-    def test_both_wrappers_source_feishu_env_and_notify(self):
-        for path in (WORKBUDDY_DAILY, QODER_DAILY):
+    def test_all_wrappers_source_feishu_env_and_notify(self):
+        for path in WRAPPERS:
             with self.subTest(path=path):
                 self.assertIn(". \"$REPO/feishu_env.sh\"", self._read(path))
                 self.assertIn("feishu_notify.py", self._read(path))

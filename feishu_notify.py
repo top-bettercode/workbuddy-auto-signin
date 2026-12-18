@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """发送飞书消息通知（自建应用 + tenant_access_token）。
 
-凭据与收信方从环境变量读取（由调用方 workbuddy-daily.sh / qoder-daily.sh 从
-~/.zshrc 中提取并 export）：
+每日任务通过 feishu_env.sh 加载以下环境变量。显式变量优先，其次为
+~/.config/zsh/work.zsh、~/.zshrc 和其中直接引用的配置文件。
   FEISHU_SELF_APP_ID           自建应用 app_id
   FEISHU_SELF_APP_SECRET       自建应用 app_secret
   FEISHU_NOTIFY_RECEIVE_ID     收信方 ID（必填，由调用方从私有配置提取）
